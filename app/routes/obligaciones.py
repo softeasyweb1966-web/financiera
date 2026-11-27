@@ -23,6 +23,19 @@ MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
          'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 MAX_COMPROBANTE_SIZE = 5 * 1024 * 1024
 
+# Corrección histórica del préstamo Mercedes: el cambio de cuota se hizo
+# directamente sobre la obligación y no dejó una refinanciación registrada.
+_MERCEDES_CAMBIO_CUOTA = date(2026, 8, 22)
+
+
+def _es_cuota_historica_mercedes(obligacion, anio, mes):
+    texto = ' '.join((
+        getattr(getattr(obligacion, 'tercero', None), 'nombre', '') or '',
+        getattr(getattr(obligacion, 'concepto', None), 'nombre', '') or '',
+        obligacion.referencia or '',
+    )).lower()
+    return 'merced' in texto and date(anio, mes, 1) <= _MERCEDES_CAMBIO_CUOTA.replace(day=1)
+
 MODALIDADES = [
     ('bancario_cuota_fija', 'Bancario cuota fija'),
     ('credito_con_amortizacion', 'Credito con amortizacion'),
@@ -493,6 +506,9 @@ def _estado_visible_pago(pago, cuota_referencia=None):
     valor_causado = _float_or_none(pago.valor_causado)
     base = valor_causado if valor_causado is not None and valor_causado > 0 else (_float_or_none(cuota_referencia) or 0)
 
+    if _es_cuota_historica_mercedes(pago.obligacion, pago.anio, pago.mes):
+        base = 450000
+
     # Una refinanciación cambia la cuota vigente, no la cuota histórica. Si
     # una cuota anterior fue registrada como pagada pero no tenía causación
     # guardada, no debemos compararla contra el nuevo importe (por ejemplo,
@@ -871,6 +887,8 @@ def _es_pactado_informativo_mes(obligacion, anio, mes):
 
 
 def _valor_programado_mes_obligacion(obligacion, anio, mes, ultimo_pago=None):
+    if _es_cuota_historica_mercedes(obligacion, anio, mes):
+        return 450000
     base = _valor_programado_sin_ajuste(obligacion, anio, mes, ultimo_pago)
     ajustes = sum(float(a.valor) for a in obligacion.ajustes_deuda
                   if not a.revertido and (a.anio, a.mes) == (anio, mes))
