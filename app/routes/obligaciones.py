@@ -497,7 +497,7 @@ def _estado_visible_pago(pago, cuota_referencia=None):
     # una cuota anterior fue registrada como pagada pero no tenía causación
     # guardada, no debemos compararla contra el nuevo importe (por ejemplo,
     # $450.000 pagados antes del cambio a $900.000).
-    if valor_causado is None and valor_pagado > 0:
+    if valor_pagado > 0:
         fecha_periodo = date(pago.anio, pago.mes, 1)
         refi_historica = any(
             r.fecha_refinanciacion >= fecha_periodo
@@ -506,7 +506,15 @@ def _estado_visible_pago(pago, cuota_referencia=None):
                  or r.nuevo_valor_cuota_interes is not None)
             for r in pago.obligacion.refinanciaciones
         )
-        if refi_historica and pago.estado == 'pagado':
+        fecha_pago = pago.fecha_pago or date(pago.anio, pago.mes, 1)
+        cambio_posterior = any(
+            r.fecha_refinanciacion >= fecha_pago
+            and (r.nuevo_valor_cuota is not None
+                 or r.nuevo_valor_cuota_capital is not None
+                 or r.nuevo_valor_cuota_interes is not None)
+            for r in pago.obligacion.refinanciaciones
+        )
+        if refi_historica and cambio_posterior:
             base = valor_pagado
 
     # Algunos pagos parciales históricos quedaron con estado "parcial" aun
