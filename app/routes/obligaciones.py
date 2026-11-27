@@ -493,6 +493,22 @@ def _estado_visible_pago(pago, cuota_referencia=None):
     valor_causado = _float_or_none(pago.valor_causado)
     base = valor_causado if valor_causado is not None and valor_causado > 0 else (_float_or_none(cuota_referencia) or 0)
 
+    # Una refinanciación cambia la cuota vigente, no la cuota histórica. Si
+    # una cuota anterior fue registrada como pagada pero no tenía causación
+    # guardada, no debemos compararla contra el nuevo importe (por ejemplo,
+    # $450.000 pagados antes del cambio a $900.000).
+    if valor_causado is None and valor_pagado > 0:
+        fecha_periodo = date(pago.anio, pago.mes, 1)
+        refi_historica = any(
+            r.fecha_refinanciacion >= fecha_periodo
+            and (r.nuevo_valor_cuota is not None
+                 or r.nuevo_valor_cuota_capital is not None
+                 or r.nuevo_valor_cuota_interes is not None)
+            for r in pago.obligacion.refinanciaciones
+        )
+        if refi_historica and pago.estado == 'pagado':
+            base = valor_pagado
+
     # Algunos pagos parciales históricos quedaron con estado "parcial" aun
     # cuando los abonos posteriores ya cubrieron toda la cuota. La vista debe
     # determinar el estado por el acumulado real pagado.
