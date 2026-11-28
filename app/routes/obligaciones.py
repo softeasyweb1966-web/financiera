@@ -1970,7 +1970,7 @@ def pagos(anio=None, mes=None):
         if (
             o.fecha_pago_capital
             and float(o.saldo_actual or 0) <= 0
-            and pendiente_total <= 0
+            and _saldo_pendiente_total_obligacion(o, capital_pagado_total) <= 0
             and not esta_vencido
         ):
             estado_visual = 'pagado'
