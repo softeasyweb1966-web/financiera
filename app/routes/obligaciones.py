@@ -1965,16 +1965,6 @@ def pagos(anio=None, mes=None):
         fecha_limite_actual = fechas_programadas_mes[0] if fechas_programadas_mes else None
         esta_vencido = bool(estado != 'pagado' and resumen_vencido['total_vencido'] > 0)
         estado_visual = 'vencido' if esta_vencido else estado
-        # Capital e intereses totalmente cancelados: no debe quedar naranja
-        # sólo porque el mes actual no tenga una nueva causación.
-        if (
-            o.fecha_pago_capital
-            and float(o.saldo_actual or 0) <= 0
-            and _saldo_pendiente_total_obligacion(o, capital_pagado_total) <= 0
-            and not esta_vencido
-        ):
-            estado_visual = 'pagado'
-
         fecha_referencia = fecha_limite_actual
         etiqueta_fecha = 'Fecha pactada' if o.modalidad == 'pago_total_pactado' else 'Dia limite'
 
@@ -2027,6 +2017,15 @@ def pagos(anio=None, mes=None):
         otros_pagado_total = float(totales_pago.get('otros_pagado', 0))
         anticipo_pagado_total = float(totales_pago.get('anticipo_pagado', 0))
         pendiente_total = _saldo_pendiente_total_obligacion(o, capital_pagado_total)
+        # Capital e intereses totalmente cancelados: no debe quedar naranja
+        # sólo porque el mes actual no tenga una nueva causación.
+        if (
+            o.fecha_pago_capital
+            and float(o.saldo_actual or 0) <= 0
+            and pendiente_total <= 0
+            and not esta_vencido
+        ):
+            estado_visual = 'pagado'
         fecha_ultimo_pago = _fecha_ultimo_pago_estimada(o, fecha_referencia)
         dias_ultimo_pago = (fecha_ultimo_pago - hoy).days if fecha_ultimo_pago else None
 
