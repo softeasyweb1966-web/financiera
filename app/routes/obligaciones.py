@@ -3198,6 +3198,21 @@ def refinanciar(id):
         flash(error_desglose, 'danger')
         return redirect(url_for('obligaciones.refinanciaciones', id=id))
 
+    def dinero_refi(nombre):
+        return Decimal(str(_money_raw_or_none(request.form.get(nombre)) or 0))
+
+    pago_total = dinero_refi('pago_total')
+    pago_capital = dinero_refi('pago_capital')
+    pago_vencidos = dinero_refi('pago_intereses_vencidos')
+    pago_pactados = dinero_refi('pago_intereses_pactados')
+    pago_anticipados = dinero_refi('pago_intereses_anticipados')
+    if any(v < 0 for v in (pago_total, pago_capital, pago_vencidos, pago_pactados, pago_anticipados)):
+        flash('Los valores pagados no pueden ser negativos.', 'danger')
+        return redirect(url_for('obligaciones.refinanciaciones', id=id))
+    if pago_total != sum((pago_capital, pago_vencidos, pago_pactados, pago_anticipados), Decimal('0')):
+        flash('El pago total debe coincidir con la suma discriminada.', 'danger')
+        return redirect(url_for('obligaciones.refinanciaciones', id=id))
+
     refi = Refinanciacion(
         obligacion_id=id,
         fecha_refinanciacion=datetime.strptime(request.form['fecha_refinanciacion'], '%Y-%m-%d').date(),
@@ -3208,6 +3223,10 @@ def refinanciar(id):
         nuevo_valor_cuota_capital=_money_raw_or_none(nuevo_valor_cuota_capital),
         nuevo_valor_cuota_interes=_money_raw_or_none(nuevo_valor_cuota_interes),
         nueva_fecha_vencimiento=request.form.get('nueva_fecha_vencimiento') or None,
+        pago_total=pago_total, pago_capital=pago_capital,
+        pago_intereses_vencidos=pago_vencidos,
+        pago_intereses_pactados=pago_pactados,
+        pago_intereses_anticipados=pago_anticipados,
         observaciones=request.form.get('observaciones', '').strip()
     )
     db.session.add(refi)

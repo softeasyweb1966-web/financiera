@@ -197,6 +197,9 @@ def _ensure_schema():
             db.session.execute(text('ALTER TABLE refinanciaciones ADD COLUMN IF NOT EXISTS nuevo_valor_cuota_capital NUMERIC(14, 2)'))
         if 'nuevo_valor_cuota_interes' not in columnas_refinanciaciones:
             db.session.execute(text('ALTER TABLE refinanciaciones ADD COLUMN IF NOT EXISTS nuevo_valor_cuota_interes NUMERIC(14, 2)'))
+        for nombre in ('pago_total', 'pago_capital', 'pago_intereses_vencidos', 'pago_intereses_pactados', 'pago_intereses_anticipados'):
+            if nombre not in columnas_refinanciaciones:
+                db.session.execute(text(f'ALTER TABLE refinanciaciones ADD COLUMN IF NOT EXISTS {nombre} NUMERIC(14, 2) DEFAULT 0'))
         db.session.commit()
 
     if inspector.has_table('pagos_servicios'):
